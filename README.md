@@ -1,0 +1,90 @@
+# QSLEUTH — the quantum process detective
+
+![self-tests](https://img.shields.io/badge/self--tests-9%2F9_passing-brightgreen)
+![python](https://img.shields.io/badge/python-3.11%2B-blue)
+![deps](https://img.shields.io/badge/dependencies-numpy_only-success)
+![runs on](https://img.shields.io/badge/runs_on-an_Android_phone-orange)
+![physicality](https://img.shields.io/badge/reconstructions-CPTP--certified-9cf)
+![license](https://img.shields.io/badge/license-MIT-lightgrey)
+
+**Hand it raw state trajectories from unknown quantum processes. It tells
+you how many processes there are, reconstructs each one, PROVES each
+reconstruction is physical, attributes every trajectory, flags intruders,
+guarantees its error bars, and writes a tamper-evident audit of it all.**
+
+![QSLEUTH](assets/qsleuth_hero.png)
+
+## What it does (all of it verified by `python qsleuth.py`)
+
+1. **Discovers K** — how many distinct processes generated the data
+   (validation-residual model selection + ghost-prune + duplicate-merge).
+2. **Reconstructs each process** as an explicit channel matrix you can
+   read (EM with k-means++-style seeding, closed-form ridge M-steps).
+3. **Proves physicality** — every reconstruction is Choi-certified
+   completely positive. A random matrix fails this test at −1.4;
+   QSLEUTH's atoms pass at ≥ −0.001.
+4. **Attributes** every trajectory to its generating process.
+5. **Reads entanglement** — labels each recovered process
+   entangling vs local, exactly (Peres–Horodeciki witness).
+6. **Guarantees uncertainty** — split-conformal error bars with
+   distribution-free 90% coverage, radii that shrink along the
+   trajectory as evidence accumulates.
+7. **Flags intruders** — trajectories from processes it has never seen,
+   via max-exceedance of the certified radii.
+8. **Audits itself** — SHA-256 hash-chained record of every conclusion;
+   flip one byte and verification fails.
+
+## 60 seconds on your phone
+
+```bash
+pkg install -y python python-numpy git   # Termux
+git clone https://github.com/holland202/qsleuth && cd qsleuth
+python qsleuth.py    # 9 registered self-tests, ~30-60 s
+python demo.py       # the narrated case file
+```
+
+## The numbers (registered before running; printed by the code)
+
+| Test | Claim | Result |
+|---|---|---|
+| S1 | Bloch/PTM machinery exact (n=1 and n=2) | err < 1e-9 ✅ |
+| S2 | Discovers K=5 among candidates 1–8 | K=5 ✅ |
+| S3 | Recovery ‖learned−true‖_F | mean 0.093 ✅ |
+| S4 | Attribution on 80 fresh trajectories | 1.000 ✅ |
+| S5 | Every atom CPTP (random control −1.39) | ≥ −0.001 ✅ |
+| S6 | Entangling/local labels | exact ✅ |
+| S7 | 90% conformal coverage | 0.933 ✅ |
+| S8 | Intruder gate | TPR 1.00 / FPR 0.05 ✅ |
+| S9 | Audit chain + tamper detection | ✅ |
+
+## Honest scope — read before hyping
+
+- Distances use **superfidelity** (exact Uhlmann fidelity at 1 qubit,
+  a rigorous computable bound above that) — named honestly throughout.
+- This is **classical analysis of quantum-information structures**:
+  no quantum hardware, no quantum-advantage claim.
+- It assumes you have state estimates (e.g., from a simulator or a
+  tomography pipeline). Plugging into real experimental pipelines is
+  future work.
+- Useful today for: teaching quantum channels, debugging
+  simulators/noise models, a strong verified baseline for channel- and
+  Hamiltonian-learning research, and edge/embedded analysis — the whole
+  suite runs on a phone in ~30 s.
+
+## Lineage
+
+Built in the open as part of the QUASAR program
+(github.com/holland202/quasar), where negative results are published
+with the positives. Two bugs in this very tool were caught by its own
+registered tests before release (a Choi transpose convention and a
+mismatched-index seed); the fixes and the catches are part of the record.
+
+## Reproduced it?
+
+Open a [reproduction issue](../../issues/new?template=reproduction.md)
+with your `python qsleuth.py` output and timings. Failures are as
+valuable as successes.
+
+## License
+
+MIT — see LICENSE.
