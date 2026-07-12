@@ -14,6 +14,14 @@ guarantees its error bars, and writes a tamper-evident audit of it all.**
 
 ![QSLEUTH](assets/qsleuth_hero.png)
 
+**Watch it solve a case** — six trajectories of unknown origin, analyzed
+and attributed live (every number in the verdict is computed, K discovered
+= 3 exactly, attribution 6/6, all atoms CPTP):
+
+![animated case file](assets/qsleuth_case.gif)
+
+Regenerate it yourself: `python make_gif.py` (matplotlib + pillow).
+
 ## What it does (all of it verified by `python qsleuth.py`)
 
 1. **Discovers K** — how many distinct processes generated the data
