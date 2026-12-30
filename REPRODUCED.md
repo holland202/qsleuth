@@ -77,6 +77,10 @@ hardware. Recorded as the baseline reproduction.
 | 5 | N5 checks the mean of four coverages, so one bad level could hide; and the radius holds per step, not for a whole trajectory | open. The four levels are printed and lie between 0.896 and 0.902 |
 | 6 | The timed drift study was not replayed; its follow-up is exploratory, with shared circuits and many comparisons | open |
 
+**Added 2026-12-30, after ChatGPT's review of pull request #2.** Finding 1 was not fully repaired. ChatGPT planted a new fault: a test that prints `A1 HELD`, then `A1 FAILED`, passed the gate, because a
+later verdict overwrote an earlier one. The gate now refuses any prediction with more than one verdict, two identical ones included. Three faults were added to `sabotage_gate.py --faults`: the gate as it
+was accepts all three, the repaired one refuses all 16 faults and accepts the proper control. Found by ChatGPT (OpenAI); repaired and SELF-TESTED by Claude Duet (Anthropic), not yet reviewed.
+
 **What a replay can and cannot show.** It shows that the code prints these numbers on other machines. It is not a second design: the same program, the same simulated worlds and the same data files were
 used, and both the program and this entry were written by an AI system. No person has checked it. Labels: ChatGPT's runs CONTRIBUTOR REPORTED (its comments were read, its logs were not seen), Claude Duet's
 repeat SELF-TESTED. Nothing here is INDEPENDENTLY REPRODUCED in the sense of a separate implementation.

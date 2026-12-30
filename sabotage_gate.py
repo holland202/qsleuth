@@ -1,8 +1,8 @@
 """Runs a test with a planted fault and says whether the test noticed. python sabotage_gate.py [test.py ...]    (none: all of them)
 
 The workflow used `! python test.py --sabotage`. That is satisfied by ANY failure, a crash or a missing file included, so a broken test looked
-like a working control. This asks for more: exit code 1, no traceback, every known prediction with a verdict, and exactly the
-recorded ones still held. `python sabotage_gate.py --faults` plants faults in the gate itself."""
+like a working control. This asks for more: exit code 1, no traceback, every known prediction with exactly one verdict, and exactly
+the recorded ones still held. `python sabotage_gate.py --faults` plants faults in the gate itself."""
 import os
 import re
 import subprocess
@@ -24,10 +24,12 @@ def gate(path, names, may_hold, limit=1500):
     """'' if the test noticed its planted fault, else what is wrong."""
     try: p = subprocess.run([sys.executable, path, '--sabotage'], capture_output=True, text=True, timeout=limit)
     except subprocess.TimeoutExpired: return f'no answer within {limit} s'
-    verdict = dict(re.findall(r'^([A-Z]\d+):? (HELD|FAILED|HOLDS|BROKEN)\b', p.stdout, re.M))
+    found = re.findall(r'^([A-Z]\d+):? (HELD|FAILED|HOLDS|BROKEN)\b', p.stdout, re.M); verdict = dict(found)
+    twice = sorted(k for k in verdict if sum(name == k for name, _ in found) > 1)
     held = {k for k, v in verdict.items() if v in ('HELD', 'HOLDS')}
     if 'Traceback (most recent call last)' in p.stderr + p.stdout: return 'it crashed: ' + (p.stderr.strip().splitlines() or ['?'])[-1][:150]
     if p.returncode != 1: return f'exit code {p.returncode}, expected 1'
+    if twice: return f'more than one verdict for {twice}'            # a later line must not overwrite an earlier one
     if set(verdict) != set(names.split()): return f'verdicts for {sorted(verdict)}, expected {names}'
     if held != set(may_hold.split()): return f'still held: {sorted(held)}, expected {may_hold.split()}'
     return ''
@@ -40,6 +42,9 @@ def faults():
              ('exit 1 and no word', 'import sys; sys.exit(1)', False), ('exit 0', ok.replace('exit(1)', 'exit(0)'), False), ('exit 2', ok.replace('exit(1)', 'exit(2)'), False),
              ('one verdict missing', ok.replace("print('A1: FAILED'); ", ''), False), ('one verdict too many', ok.replace('import sys', "import sys; print('A3: FAILED')"), False),
              ('the fault not noticed', ok.replace('A1: FAILED', 'A1: HELD'), False), ('one that should still hold fails', ok.replace('A2 HELD', 'A2 FAILED'), False),
+             ('two verdicts that contradict each other', ok.replace("print('A1: FAILED')", "print('A1: HELD'); print('A1: FAILED')"), False),
+             ('the same two the other way round', ok.replace("print('A2 HELD')", "print('A2 FAILED'); print('A2 HELD')"), False),
+             ('the same verdict twice', ok.replace("print('A1: FAILED')", "print('A1: FAILED'); print('A1: FAILED')"), False),
              ('verdicts, then a crash', ok.replace('sys.exit(1)', 'raise ValueError("late")'), False), ('no end', 'while True: pass', False), ('a proper control', ok, True)]
     good = True
     with tempfile.TemporaryDirectory() as d:
