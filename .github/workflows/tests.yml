@@ -13,3 +13,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: pip install numpy
       - run: python qsleuth.py
+      - run: python test_noisy.py
+      - run: "! python test_noisy.py --sabotage"
+      - run: python real_ions.py
+      - run: "! python real_ions.py --sabotage"

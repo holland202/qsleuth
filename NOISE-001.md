@@ -1,6 +1,6 @@
 # NOISE-001: QSLEUTH on measured data
 
-Status: REGISTERED, not run yet. Simulated data only.
+Status: RUN on 2026-12-30, 6 of 7 predictions held, **N1 failed**. SELF-TESTED, simulated data only.
 
 **Question.** `QSleuth.fit` was built and tested on exact expectation values. An experiment returns averages over a
 finite number of shots. Does the search still count the hidden processes, and are the rebuilt maps still physical?
@@ -34,3 +34,25 @@ be known and the same for all values. Correlated readout errors, drift, and proc
 
 Provenance: idea and direction by Chad Edward Holland; design, code and text by an AI system (Claude Duet, Anthropic).
 Human review: not yet.
+
+## Results (2026-12-30)
+
+**The failure first.** N1 failed: at 32 shots the search was right in 17 of 20 worlds, and 18 had been predicted. In all
+three misses it joined the closest pair of the world, 1.08 to 1.60 apart; every other pair was at least 2.0 apart.
+
+| No. | Outcome | Measured |
+|---|---|---|
+| N1 | **FAILED** | right in 17, 19, 20 and 20 of 20 worlds at 32, 64, 128 and 512 shots |
+| N2 | held | 18 of 20 |
+| N3 | held | 0.109 at 128 shots, 0.151 at 64 |
+| N4 | held | smallest Choi eigenvalue above 0 in every world |
+| N5 | held | coverage 0.902, 0.898, 0.898, 0.897 |
+| N6 | held | 8 worlds at 64 shots: `QSleuth.fit` was right in 3; its smallest Choi eigenvalue there was -0.55 |
+| N7 | held | 20 of 20; error 0.043 without misreads, 0.060 with undeclared ones, 0.046 when declared |
+
+The confirming run was made with `noisy.py` as registered (commit "NOISE-001 registered"). Afterwards the real data
+showed that a fixed merging threshold is too low for large groups, and it now grows with their size (`limit`). The same
+20 worlds were run again with that version: every figure in the table above came out the same.
+
+`python test_noisy.py` prints these figures and ends with 0 only if the outcomes are the recorded ones, the failure
+included. `--sabotage`: 0 of 7 held.

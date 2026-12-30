@@ -9,6 +9,7 @@ from qsleuth import Bloch, QSleuth
 from noisy import NoisySleuth, measure
 
 BAD = '--sabotage' in sys.argv
+RECORDED = dict(N1=False, N2=True, N3=True, N4=True, N5=True, N6=True, N7=True)      # N1 failed and stays failed
 
 
 def world(seed, shots, K=5, misread=0.0, per=52):
@@ -73,8 +74,8 @@ def main():
         N5=0.87 <= np.mean(covs) <= 0.93, N6=sum(r['right'] for r in R['count', 64][:8]) > n('old'),
         N7=n('silent') >= 18 and mean('silent', 'rec') > 1.25 * base and mean('told', 'rec') < 1.1 * base)
     for k, v in out.items(): print(k, 'HELD' if v else 'FAILED')
-    print(f'{sum(out.values())} of {len(out)} held, {time.time() - t0:.0f} s')
-    return 0 if all(out.values()) else 1
+    print(f'{sum(out.values())} of {len(out)} held, {time.time() - t0:.0f} s; as recorded in NOISE-001.md:', out == RECORDED)
+    return 0 if out == RECORDED else 1
 
 
 if __name__ == '__main__': sys.exit(main())
