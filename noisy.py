@@ -31,9 +31,9 @@ def weights(n_qubits):
 
 
 class NoisySleuth:
-    def __init__(self, bloch, shots, K0=20, starts=12, seed=0, cut=CUT, subtract=True, project=True, misread=0.0):
+    def __init__(self, bloch, shots, K0=20, starts=12, seed=0, cut=CUT, subtract=True, project=True, misread=0.0, least=4):
         self.B, self.shots, self.K0, self.starts, self.seed = bloch, shots, K0, starts, seed
-        self.cut, self.subtract, self.project = cut, subtract, project
+        self.cut, self.subtract, self.project, self.least = cut, subtract, project, least
         self.shrink = (1 - 2 * misread) ** weights(bloch.n)
         self._choi_basis()
 
@@ -93,11 +93,11 @@ class NoisySleuth:
         M = y.T @ x @ (V / np.maximum(w, lam)) @ V.T
         return self.physical(M) if self.project else M
 
-    def _settle(self, A, S, rounds=20, least=4):
+    def _settle(self, A, S, rounds=20):
         last = None
         for _ in range(rounds):
             a = self._cost(A, *S).argmin(1); size = np.bincount(a, minlength=len(A))
-            keep = size >= least
+            keep = size >= self.least
             if keep.any() and not keep.all():
                 A = A[keep]; last = None; continue
             if last is not None and np.array_equal(a, last): break
@@ -128,14 +128,19 @@ class NoisySleuth:
 
     # ---------- use ----------
     def fit(self, trajs):
-        T = np.asarray(trajs, float) / self.shrink; X, Y = T[:, :-1], T[:, 1:]; m = X.shape[2]
+        T = np.asarray(trajs, float)
+        return self.fit_pairs(T[:, :-1], T[:, 1:])
+
+    def fit_pairs(self, X, Y):
+        """X[n, i] is a state before and Y[n, i] the state after the unknown process number n acted on it."""
+        X, Y = np.asarray(X, float) / self.shrink, np.asarray(Y, float) / self.shrink; m = X.shape[2]
         S = self._sums(X, Y); values = Y.size; r = np.random.default_rng(self.seed)
         runs = [self._merge(self._start(S, r), S, values) for _ in range(self.starts)]
         cost = [self._cost(A, *S).min(1).sum() for A, _ in runs]
         unit = min(c / max(1, values - len(A) * m * m) for c, (A, _) in zip(cost, runs)) * m * m
         best = min(range(len(runs)), key=lambda i: cost[i] / unit + self.cut * len(runs[i][0]))
         self.maps, self.rises = runs[best]                         # the maps the sorting uses, not corrected
-        a = self._cost(self.maps, *S).argmin(1)
+        self.groups = a = self._cost(self.maps, *S).argmin(1)
         self.atoms = [self._map(X[a == k].reshape(-1, m), Y[a == k].reshape(-1, m)) for k in range(len(self.maps))]
         self.K = len(self.atoms)
         self.at_limit = self.K >= self.K0                          # then K0 was too small and K is a lower bound
