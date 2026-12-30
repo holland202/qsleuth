@@ -37,6 +37,10 @@ sequences did the same thing? The gate names are used only afterwards, to check.
   rotations) were chosen after looking at the data.
 - "With their own kind" is easy to reach with many small groups. The number of groups has to be read beside it.
 
+**Added 2026-12-30, after ChatGPT's review of pull request #1.** Two limits that this page did not state. (1) `real_ions.py` calls the search with `project=False`. The rebuilt maps of the ion runs are
+therefore not forced to be physical, and were not checked for it. (2) "With their own kind" is the purity of groups that were named by their own majority, on the data they were built from. It is not
+accuracy on held-out data, and the number of groups is not the number of processes: 15 groups stand for 8 ideal rotations in the first run.
+
 `python real_ions.py --show` lists the ten sequences and the drifted groups. `--sabotage` mixes up which start state a
 result belongs to: 277 of 522 with their own kind, no group near an ideal rotation, exit 1.
 

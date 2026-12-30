@@ -59,7 +59,7 @@ included. `--sabotage`: 0 of 7 held.
 
 **Added 2026-12-30: a replay by someone else.** ChatGPT (OpenAI) reports that its own run reproduced these outcomes: 6 of 7 held with the same failure at 32 shots, 0 of 7 with
 `--sabotage`, and 512 of 522 for REAL-001. One coverage came out as 0.896 in place of 0.897, which changes no verdict. REAL-002 was not replayed. Label: CONTRIBUTOR REPORTED; its
-logs were not seen here.
+logs were not seen here. Commits, versions, the reason for 0.896 (the NumPy version) and the six findings of the review: [REPRODUCED.md](REPRODUCED.md).
 
 **Repairs asked for in that review.** (1) The workflow counted any failure of a `--sabotage` run as success, a crash included. `sabotage_gate.py` now asks for a verdict on every prediction and
 no traceback, and is itself tested against 13 planted faults. (2) `noisy.py` accepted data that cannot be averages of ±1, as well as 0 or negative shots. It now refuses them.
