@@ -19,6 +19,7 @@ What differs from QSleuth.fit:
 It needs the shot count, one process per trajectory for as long as all its shots take, and K below K0.
 Preparation errors do not matter (the first state is measured too). Misread outcomes do: pass their known rate per
 qubit as misread=..., or every map comes out as D M D^-1 instead of M (same eigenvalues, other entries).
+Bad input (missing values, values outside -1 to 1, a wrong shape, no shots) is refused with a ValueError.
 NumPy only.
 """
 import numpy as np
@@ -35,6 +36,8 @@ def weights(n_qubits):
 
 class NoisySleuth:
     def __init__(self, bloch, shots, K0=20, starts=12, seed=0, cut=CUT, subtract=True, project=True, misread=0.0, least=4, grow=1.25, shift=False):
+        if not (np.isscalar(shots) and np.isfinite(shots) and shots >= 2): raise ValueError(f'shots is the number of outcomes behind every value, at least 2; got {shots!r}')
+        if not 0 <= misread < 0.5: raise ValueError(f'misread is the chance to misread one qubit, from 0 to below 0.5; got {misread!r}')
         self.B, self.shots, self.K0, self.starts, self.seed = bloch, shots, K0, starts, seed
         self.cut, self.subtract, self.project, self.least = cut, subtract, project, least
         self.grow, self.shift = grow, shift
@@ -50,6 +53,15 @@ class NoisySleuth:
         self.unit = np.real(np.vdot(self.T[0, 0], self.T[0, 0]))
         if self.shift:                                             # one more column: the pull toward a fixed state
             self.T = np.concatenate([self.T, np.array([[np.kron(np.eye(d), P[a]) / d] for a in range(m)])], 1)
+
+    def _checked(self, X, what, states=1):
+        """Refuses data that would otherwise give a confident wrong answer: X is trajectories x states x Pauli values."""
+        X = np.asarray(X, float); m = self.B.m
+        if X.ndim != 3 or X.shape[2] != m: raise ValueError(f'{what}: expected trajectories x states x {m} Pauli values, got the shape {X.shape}')
+        if len(X) < 1 or X.shape[1] < states: raise ValueError(f'{what}: needs at least one trajectory of {states} state(s), got the shape {X.shape}')
+        if not np.isfinite(X).all(): raise ValueError(f'{what}: {int(np.sum(~np.isfinite(X)))} values are missing or infinite')
+        if np.abs(X).max() > 1 + 1e-9: raise ValueError(f'{what}: averages of +1 and -1 lie between -1 and 1, found {X.flat[np.abs(X).argmax()]:.3g}')
+        return X
 
     def _in(self, X):
         """States before a step as the maps need them: misreads undone, and a constant 1 added when shift is on."""
@@ -146,13 +158,20 @@ class NoisySleuth:
             A = self._settle(np.concatenate([np.delete(A, [i[b], j[b]], 0), M[b:b + 1]]), S)
         return A, rises
 
+    def _pair(self, X, Y):
+        X, Y = self._checked(X, 'states before'), self._checked(Y, 'states after')
+        if X.shape != Y.shape: raise ValueError(f'states before and after do not match: {X.shape} and {Y.shape}')
+        return X, Y
+
     # ---------- use ----------
     def fit(self, trajs):
-        T = np.asarray(trajs, float)
+        T = self._checked(trajs, 'fit', 2)
         return self.fit_pairs(T[:, :-1], T[:, 1:])
 
     def fit_pairs(self, X, Y):
         """X[n, i] is a state before and Y[n, i] the state after the unknown process number n acted on it."""
+        X, Y = self._pair(X, Y)
+        if len(X) < self.least: raise ValueError(f'fit: {len(X)} trajectories, but a group needs at least {self.least} (least=...)')
         X, Y = self._in(X), np.asarray(Y, float) / self.shrink; m, c = Y.shape[2], X.shape[2]
         S = self._sums(X, Y); values = Y.size; r = np.random.default_rng(self.seed)
         runs = [self._merge(self._start(S, r), S, values) for _ in range(self.starts)]
@@ -169,11 +188,11 @@ class NoisySleuth:
         return self
 
     def attribute(self, traj):
-        t = np.asarray(traj, float)
+        t = self._checked(np.asarray(traj, float)[None], 'attribute', 2)[0]
         return int(self._cost(self.atoms, *self._sums(self._in(t[None, :-1]), t[None, 1:] / self.shrink))[0].argmin())
 
     def _misses(self, trajs):
-        T = np.asarray(trajs, float); X, Y = self._in(T[:, :-1]), T[:, 1:] / self.shrink
+        T = self._checked(trajs, 'error radii', 2); X, Y = self._in(T[:, :-1]), T[:, 1:] / self.shrink
         a = self._cost(self.atoms, *self._sums(X, Y)).argmin(1)
         return np.array([np.linalg.norm(X[i] @ self.atoms[k].T - Y[i], axis=1) for i, k in enumerate(a)])
 
@@ -190,12 +209,12 @@ class NoisySleuth:
         """For each trajectory and step: the squared error in units of the KNOWN shot noise. 1 on average means that
         the processes found explain the data. Well above 1, also on data not used in fit(): something is missing, like
         a pull toward a fixed state (shift=True), a memory, a change on the way, or more processes."""
-        T = np.asarray(trajs, float)
+        T = self._checked(trajs, 'misfit', 2)
         return self.misfit_pairs(T[:, :-1], T[:, 1:])
 
     def misfit_pairs(self, X, Y):
         """The same for states before (X[n, i]) and after (Y[n, i]) process number n."""
-        X, Y = self._in(X), np.asarray(Y, float) / self.shrink; m = Y.shape[2]
+        X, Y = self._pair(X, Y); X, Y = self._in(X), Y / self.shrink; m = Y.shape[2]
         a = self._cost(self.atoms, *self._sums(X, Y)).argmin(1); noise = lambda v: np.maximum(1 / self.shrink ** 2 - v ** 2, 0) / (self.shots - 1)
         out = np.empty(Y.shape[:2])
         for i, k in enumerate(a):

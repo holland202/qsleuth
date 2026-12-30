@@ -13,11 +13,11 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: pip install numpy
       - run: python qsleuth.py
+      - run: python test_input.py
       - run: python test_noisy.py
-      - run: "! python test_noisy.py --sabotage"
       - run: python real_ions.py
-      - run: "! python real_ions.py --sabotage"
       - run: python test_shift.py
-      - run: "! python test_shift.py --sabotage"
       - run: python real_transmon.py
-      - run: "! python real_transmon.py --sabotage"
+      # The controls: every test once more with a planted fault, which it has to notice. A crash does not count as noticing.
+      - run: python sabotage_gate.py --faults
+      - run: python sabotage_gate.py

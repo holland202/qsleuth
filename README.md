@@ -93,6 +93,9 @@ matrix alone. Such a process leaves the fully mixed state where it is. A qubit t
 do that, and without the extra column the search finds too many processes. `s.misfit(fresh_trajectories)` says whether the
 result explains the data: about 1 is shot noise, well above 1 means that something is missing.
 
+**Bad data are refused.** Missing values, values outside −1 to 1, a wrong shape or no shots end in a `ValueError`
+(`test_input.py`). Before 2026-12-30 `noisy.py` answered such data with a number of processes.
+
 ## Honest scope — read before hyping
 
 - Distances use **superfidelity** (exact Uhlmann fidelity at 1 qubit,
