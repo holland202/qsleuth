@@ -31,9 +31,10 @@ def weights(n_qubits):
 
 
 class NoisySleuth:
-    def __init__(self, bloch, shots, K0=20, starts=12, seed=0, cut=CUT, subtract=True, project=True, misread=0.0, least=4):
+    def __init__(self, bloch, shots, K0=20, starts=12, seed=0, cut=CUT, subtract=True, project=True, misread=0.0, least=4, grow=1.25):
         self.B, self.shots, self.K0, self.starts, self.seed = bloch, shots, K0, starts, seed
         self.cut, self.subtract, self.project, self.least = cut, subtract, project, least
+        self.grow = grow
         self.shrink = (1 - 2 * misread) ** weights(bloch.n)
         self._choi_basis()
 
@@ -112,17 +113,24 @@ class NoisySleuth:
             A.append(one(r.choice(len(q), p=p / p.sum())))
         return self._settle(np.array(A), S)
 
+    def limit(self, n, p):
+        """Noise alone, cut in two along its longest direction, looks like two processes: the cut gains about
+        (2/pi) (sqrt(n) + sqrt(p))^2 / p units for n members and p numbers per map. Ask for a quarter more than that."""
+        return np.maximum(self.cut, self.grow * 2 / np.pi * (n ** 0.5 + p ** 0.5) ** 2 / p)
+
     def _merge(self, A, S, values):
         m = A.shape[1]; rises = []
         while len(A) > 1:
-            K = len(A); a = self._cost(A, *S).argmin(1); G, C, q = self._pool(a, K, *S)
+            K = len(A); a = self._cost(A, *S).argmin(1); size = np.bincount(a, minlength=K)
+            G, C, q = self._pool(a, K, *S)
             own = np.diag(self._cost(A, G, C, q)); unit = own.sum() / max(1, values - K * m * m) * m * m
             i, j = np.triu_indices(K, 1)
             Gp, Cp, qp = G[i] + G[j], C[i] + C[j], q[i] + q[j]; M = self._plain(Gp, Cp)
             joint = qp - 2 * np.sum(M * Cp, axis=(1, 2)) + np.sum((M @ Gp) * M, axis=(1, 2))
-            rise = (joint - own[i] - own[j]) / unit; b = int(rise.argmin())
+            rise = (joint - own[i] - own[j]) / unit
+            limit = self.limit(size[i] + size[j], m * m); b = int((rise / limit).argmin())
             rises.append(float(rise[b]))
-            if rise[b] > self.cut: break
+            if rise[b] > limit[b]: break
             A = self._settle(np.concatenate([np.delete(A, [i[b], j[b]], 0), M[b:b + 1]]), S)
         return A, rises
 
