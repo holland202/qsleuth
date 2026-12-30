@@ -9,7 +9,7 @@ from noisy import measure
 from switching import SwitchSleuth
 
 BAD = '--sabotage' in sys.argv
-RECORDED = {}
+RECORDED = dict(W1=True, W2=True, W3=True, W4=True, W5=True, W6=True, W7=True)      # SWITCH-001.md
 
 
 def world(seed, shots, K, once=0.0, hop=0.0, n=300, steps=6):

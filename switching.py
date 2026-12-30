@@ -15,6 +15,7 @@ from noisy import NoisySleuth
 
 class SwitchSleuth:
     def __init__(self, bloch, shots, price=None, shift=True, **opt):
+        if price is not None and not price >= 0: raise ValueError(f'price is what one change costs, 0 or more; got {price!r}')
         self.base = NoisySleuth(bloch, shots, shift=shift, **opt); self.price = price; self.shots = shots
 
     def _costs(self, A, X, Y):
@@ -48,7 +49,7 @@ class SwitchSleuth:
         return A, path, float(cost.sum())
 
     def fit(self, trajs):
-        T = np.asarray(trajs, float); s = self.base; s.fit(T); X, Y = s._in(T[:, :-1]), T[:, 1:] / s.shrink
+        s = self.base; T = s._checked(trajs, 'fit', 3); s.fit(T); X, Y = s._in(T[:, :-1]), T[:, 1:] / s.shrink
         n, t, m = Y.shape; p = m * X.shape[2]
         self.price_now = self.price if self.price is not None else 2 * np.log(n * t * 10)
         A, path, cost = self._settle(list(s.atoms), X, Y); per_map = p * np.log(n * t)       # what one more map must earn

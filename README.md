@@ -87,11 +87,15 @@ s.K, s.atoms, s.choi_min
 | [REAL-002](REAL-002.md) | real time-stamped runs: does it notice change? | the registered method failed (2 of 5 held); a simpler check of each sequence works, but still needs unseen data |
 | [SHIFT-001](SHIFT-001.md) | simulated, processes that lose energy | right number in 20 of 20 worlds with `shift=True`, in 0 of 20 without; 8 of 8 registered predictions held |
 | [REAL-003](REAL-003.md) | a real superconducting qubit, names hidden | 104 of 104 units with their own kind; the energy loss of the measurement comes out as 0.038, the published map says 0.036; 5 of 5 held |
+| [SWITCH-001](SWITCH-001.md) | simulated, processes that change on the way (`switching.py`) | right number in 20 of 20 worlds in each of four settings, 99.5 to 100 percent of the steps right; one process with a strong memory still looks like several, and only the misfit shows it; 7 of 7 held |
 
 **Does your hardware lose energy? Then use `shift=True`.** `qsleuth.py`, and `noisy.py` by default, describe a process by a
 matrix alone. Such a process leaves the fully mixed state where it is. A qubit that relaxes toward its ground state does not
 do that, and without the extra column the search finds too many processes. `s.misfit(fresh_trajectories)` says whether the
 result explains the data: about 1 is shot noise, well above 1 means that something is missing.
+
+**Does something change during a trajectory?** Then every kind of change looks like one more process. `SwitchSleuth` in
+`switching.py` says which process acted in every single step (`s.path`).
 
 **Bad data are refused.** Missing values, values outside −1 to 1, a wrong shape or no shots end in a `ValueError`
 (`test_input.py`). Before 2026-12-30 `noisy.py` answered such data with a number of processes.

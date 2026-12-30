@@ -18,6 +18,7 @@ jobs:
       - run: python real_ions.py
       - run: python test_shift.py
       - run: python real_transmon.py
+      - run: python test_switch.py
       # The controls: every test once more with a planted fault, which it has to notice. A crash does not count as noticing.
       - run: python sabotage_gate.py --faults
       - run: python sabotage_gate.py
