@@ -31,6 +31,9 @@ Regenerate it yourself: `python make_gif.py` (matplotlib + pillow).
 3. **Proves physicality** — every reconstruction is Choi-certified
    completely positive. A random matrix fails this test at −1.4;
    QSLEUTH's atoms pass at ≥ −0.001.
+   *(Added 2026-12-30: this holds for exact states. With averages over
+   64 shots the atoms of `QSleuth.fit` fall to −0.55. For measured data
+   use `noisy.py`, which keeps every atom physical.)*
 4. **Attributes** every trajectory to its generating process.
 5. **Reads entanglement** — labels each recovered process
    entangling vs local, exactly (Peres–Horodeciki witness).
@@ -65,6 +68,24 @@ python demo.py       # the narrated case file
 | S8 | Intruder gate | TPR 1.00 / FPR 0.05 ✅ |
 | S9 | Audit chain + tamper detection | ✅ |
 
+## Measured data (added 2026-12-30)
+
+`qsleuth.py` needs exact states. `noisy.py` works with averages over a
+known number of shots:
+
+```python
+from qsleuth import Bloch
+from noisy import NoisySleuth
+s = NoisySleuth(Bloch(2), shots=128).fit(trajectories)
+s.K, s.atoms, s.choi_min
+```
+
+| Test | What | Result |
+|---|---|---|
+| [NOISE-001](NOISE-001.md) | simulated, 5 hidden processes, right number found | 17, 19, 20, 20 of 20 worlds at 32, 64, 128, 512 shots; 6 of 7 registered predictions held, the one for 32 shots failed |
+| [REAL-001](REAL-001.md) | five real trapped-ion runs, gate names hidden | 512 of 522 sequences grouped with their own kind; the other ten were the hardware doing something else |
+| [REAL-002](REAL-002.md) | real time-stamped runs: does it notice change? | the registered method failed (2 of 5 held); a simpler check of each sequence works, but still needs unseen data |
+
 ## Honest scope — read before hyping
 
 - Distances use **superfidelity** (exact Uhlmann fidelity at 1 qubit,
@@ -73,7 +94,8 @@ python demo.py       # the narrated case file
   no quantum hardware, no quantum-advantage claim.
 - It assumes you have state estimates (e.g., from a simulator or a
   tomography pipeline). Plugging into real experimental pipelines is
-  future work.
+  future work. *(2026-12-30: a first step is done, see "Measured data".
+  Still one qubit only on real data.)*
 - Useful today for: teaching quantum channels, debugging
   simulators/noise models, a strong verified baseline for channel- and
   Hamiltonian-learning research, and edge/embedded analysis — the whole
