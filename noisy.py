@@ -1,0 +1,168 @@
+"""QSLEUTH for measured data: every Pauli value is an average over a finite number of shots.
+
+    from qsleuth import Bloch
+    from noisy import NoisySleuth
+    s = NoisySleuth(Bloch(2), shots=128).fit(trajectories)
+    s.K, s.atoms, s.attribute(new_trajectory)
+
+What differs from QSleuth.fit:
+  counting   starts with more processes than there can be and merges pairs. Merging two samples of ONE process
+             raises the summed squared error by about m*m noise units (m*m numbers fewer to fit); merging two
+             different processes raises it by far more. A pair is merged while the rise stays under CUT * m*m.
+  maps       noisy states are regressed on noisy states, which bends the map. The noise of a Pauli value c is
+             known, (1 - c^2) / shots, and is taken out of the normal equations.
+  physical   every map is projected onto the completely positive ones, so this no longer depends on clean data.
+
+It needs the shot count, one process per trajectory for as long as all its shots take, and K below K0.
+Preparation errors do not matter (the first state is measured too). Misread outcomes do: pass their known rate per
+qubit as misread=..., or every map comes out as D M D^-1 instead of M (same eigenvalues, other entries).
+NumPy only.
+"""
+import numpy as np
+
+CUT = 3.0
+
+
+def weights(n_qubits):
+    """How many qubits each Pauli product touches, in the order of qsleuth.pauli_basis."""
+    w = np.zeros(1, int)
+    for _ in range(n_qubits): w = np.array([a + (b > 0) for a in w for b in range(4)])
+    return w[1:]
+
+
+class NoisySleuth:
+    def __init__(self, bloch, shots, K0=20, starts=12, seed=0, cut=CUT, subtract=True, project=True, misread=0.0):
+        self.B, self.shots, self.K0, self.starts, self.seed = bloch, shots, K0, starts, seed
+        self.cut, self.subtract, self.project = cut, subtract, project
+        self.shrink = (1 - 2 * misread) ** weights(bloch.n)
+        self._choi_basis()
+
+    # ---------- the Choi matrix as a linear function of the map ----------
+    def _choi_basis(self):
+        d, m, P = self.B.d, self.B.m, self.B.P
+        self.J0 = np.eye(d * d, dtype=complex) / d
+        # J = J0 + sum_ab M[a, b] T[a, b] with T[a, b] = conj(P_b) (x) P_a / d
+        self.T = np.array([[np.kron(P[b].conj(), P[a]) / d for b in range(m)] for a in range(m)])
+        self.unit = np.real(np.vdot(self.T[0, 0], self.T[0, 0]))
+
+    def choi(self, M):
+        return self.J0 + np.einsum('ab,abij->ij', M, self.T)
+
+    def _back(self, J):
+        return np.real(np.einsum('abij,ij->ab', self.T.conj(), J - self.J0)) / self.unit
+
+    def physical(self, M, tol=1e-9, rounds=400):
+        """The nearest completely positive map (Dykstra), then mixed with noise by the last 1e-9 or so if needed."""
+        J = self.choi(M); p = np.zeros_like(J)
+        for _ in range(rounds):
+            w, V = np.linalg.eigh(J + p)
+            if w[0] >= 0 and not p.any(): return M
+            Y = (V * np.clip(w, 0, None)) @ V.conj().T
+            p = J + p - Y; J = self.choi(self._back(Y))
+            if np.linalg.eigvalsh(J)[0] > -tol: break
+        M = self._back(J); low = np.linalg.eigvalsh(self.choi(M))[0]
+        if low < 0: M = M * (1 / self.B.d) / (1 / self.B.d - low * (1 + 1e-6))
+        return M
+
+    # ---------- fits ----------
+    # Everything the search needs of a trajectory is in three sums: G = x'x, C = y'x and q = the sum of y squared.
+    @staticmethod
+    def _sums(X, Y):
+        return np.einsum('nta,ntb->nab', X, X), np.einsum('nta,ntb->nab', Y, X), np.sum(Y ** 2, axis=(1, 2))
+
+    @staticmethod
+    def _plain(G, C, lam=0.5):
+        return np.linalg.solve(G + lam * np.eye(G.shape[-1]), np.swapaxes(C, -1, -2)).swapaxes(-1, -2)
+
+    @staticmethod
+    def _cost(A, G, C, q):
+        """Summed squared error of every map (columns) on every set of sums (rows)."""
+        A = np.asarray(A); n = len(q)
+        return q[:, None] - 2 * C.reshape(n, -1) @ A.reshape(len(A), -1).T \
+            + G.reshape(n, -1) @ (A.swapaxes(1, 2) @ A).reshape(len(A), -1).T
+
+    @staticmethod
+    def _pool(a, K, *S):
+        H = np.eye(K)[a].T
+        return [np.tensordot(H, v, 1) for v in S]
+
+    def _map(self, x, y, lam=0.5):
+        G = x.T @ x
+        if self.subtract: G = G - np.diag(np.sum(1 / self.shrink ** 2 - x ** 2, 0) / (self.shots - 1))
+        w, V = np.linalg.eigh(G)
+        M = y.T @ x @ (V / np.maximum(w, lam)) @ V.T
+        return self.physical(M) if self.project else M
+
+    def _settle(self, A, S, rounds=20, least=4):
+        last = None
+        for _ in range(rounds):
+            a = self._cost(A, *S).argmin(1); size = np.bincount(a, minlength=len(A))
+            keep = size >= least
+            if keep.any() and not keep.all():
+                A = A[keep]; last = None; continue
+            if last is not None and np.array_equal(a, last): break
+            last = a; A = self._plain(*self._pool(a, len(A), *S[:2]))
+        return A
+
+    def _start(self, S, r):
+        G, C, q = S; one = lambda i: self._plain(G[i], C[i])
+        A = [one(r.integers(len(q)))]
+        while len(A) < self.K0:
+            e = self._cost(A, *S).min(1); p = np.maximum(e, 0) + 1e-12
+            A.append(one(r.choice(len(q), p=p / p.sum())))
+        return self._settle(np.array(A), S)
+
+    def _merge(self, A, S, values):
+        m = A.shape[1]; rises = []
+        while len(A) > 1:
+            K = len(A); a = self._cost(A, *S).argmin(1); G, C, q = self._pool(a, K, *S)
+            own = np.diag(self._cost(A, G, C, q)); unit = own.sum() / max(1, values - K * m * m) * m * m
+            i, j = np.triu_indices(K, 1)
+            Gp, Cp, qp = G[i] + G[j], C[i] + C[j], q[i] + q[j]; M = self._plain(Gp, Cp)
+            joint = qp - 2 * np.sum(M * Cp, axis=(1, 2)) + np.sum((M @ Gp) * M, axis=(1, 2))
+            rise = (joint - own[i] - own[j]) / unit; b = int(rise.argmin())
+            rises.append(float(rise[b]))
+            if rise[b] > self.cut: break
+            A = self._settle(np.concatenate([np.delete(A, [i[b], j[b]], 0), M[b:b + 1]]), S)
+        return A, rises
+
+    # ---------- use ----------
+    def fit(self, trajs):
+        T = np.asarray(trajs, float) / self.shrink; X, Y = T[:, :-1], T[:, 1:]; m = X.shape[2]
+        S = self._sums(X, Y); values = Y.size; r = np.random.default_rng(self.seed)
+        runs = [self._merge(self._start(S, r), S, values) for _ in range(self.starts)]
+        cost = [self._cost(A, *S).min(1).sum() for A, _ in runs]
+        unit = min(c / max(1, values - len(A) * m * m) for c, (A, _) in zip(cost, runs)) * m * m
+        best = min(range(len(runs)), key=lambda i: cost[i] / unit + self.cut * len(runs[i][0]))
+        self.maps, self.rises = runs[best]                         # the maps the sorting uses, not corrected
+        a = self._cost(self.maps, *S).argmin(1)
+        self.atoms = [self._map(X[a == k].reshape(-1, m), Y[a == k].reshape(-1, m)) for k in range(len(self.maps))]
+        self.K = len(self.atoms)
+        self.at_limit = self.K >= self.K0                          # then K0 was too small and K is a lower bound
+        self.agree = sum(len(A) == self.K for A, _ in runs)
+        self.choi_min = [self.B.choi_min_eig(M) for M in self.atoms]
+        return self
+
+    def attribute(self, traj):
+        t = np.asarray(traj, float) / self.shrink
+        return int(self._cost(self.atoms, *self._sums(t[None, :-1], t[None, 1:]))[0].argmin())
+
+    def _misses(self, trajs):
+        T = np.asarray(trajs, float) / self.shrink; X, Y = T[:, :-1], T[:, 1:]
+        a = self._cost(self.atoms, *self._sums(X, Y)).argmin(1)
+        return np.array([np.linalg.norm(X[i] @ self.atoms[k].T - Y[i], axis=1) for i, k in enumerate(a)])
+
+    def calibrate(self, trajs, level=0.9):
+        """Error radius for each step, from trajectories that were not used in fit()."""
+        s = np.sort(self._misses(trajs), 0); n = len(s)
+        self.radius = s[min(n, int(np.ceil((n + 1) * level))) - 1]
+        return self
+
+    def covered(self, trajs):
+        return self._misses(trajs) <= self.radius
+
+
+def measure(traj, shots, rng, misread=0.0, n_qubits=2):
+    """What an experiment returns: each Pauli value from `shots` outcomes, each qubit misread with the given chance."""
+    c = np.asarray(traj) * (1 - 2 * misread) ** weights(n_qubits)
+    return 2 * rng.binomial(shots, np.clip((1 + c) / 2, 0, 1)) / shots - 1
