@@ -187,7 +187,12 @@ class NoisySleuth:
         """For each trajectory and step: the squared error in units of the KNOWN shot noise. 1 on average means that
         the processes found explain the data. Well above 1, also on data not used in fit(): something is missing, like
         a pull toward a fixed state (shift=True), a memory, a change on the way, or more processes."""
-        T = np.asarray(trajs, float); X, Y = self._in(T[:, :-1]), T[:, 1:] / self.shrink; m = Y.shape[2]
+        T = np.asarray(trajs, float)
+        return self.misfit_pairs(T[:, :-1], T[:, 1:])
+
+    def misfit_pairs(self, X, Y):
+        """The same for states before (X[n, i]) and after (Y[n, i]) process number n."""
+        X, Y = self._in(X), np.asarray(Y, float) / self.shrink; m = Y.shape[2]
         a = self._cost(self.atoms, *self._sums(X, Y)).argmin(1); noise = lambda v: np.maximum(1 / self.shrink ** 2 - v ** 2, 0) / (self.shots - 1)
         out = np.empty(Y.shape[:2])
         for i, k in enumerate(a):
