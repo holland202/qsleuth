@@ -9,7 +9,7 @@ from qsleuth import Bloch
 from noisy import NoisySleuth, measure
 
 BAD = '--sabotage' in sys.argv
-RECORDED = {}
+RECORDED = dict(S1=True, S2=True, S3=True, S4=True, S5=True, S6=True, S7=True, S8=True)
 
 
 def haar(d, r):

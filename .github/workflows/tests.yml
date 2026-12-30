@@ -17,3 +17,7 @@ jobs:
       - run: "! python test_noisy.py --sabotage"
       - run: python real_ions.py
       - run: "! python real_ions.py --sabotage"
+      - run: python test_shift.py
+      - run: "! python test_shift.py --sabotage"
+      - run: python real_transmon.py
+      - run: "! python real_transmon.py --sabotage"

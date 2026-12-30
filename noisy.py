@@ -13,6 +13,9 @@ What differs from QSleuth.fit:
              known, (1 - c^2) / shots, and is taken out of the normal equations.
   physical   every map is projected onto the completely positive ones, so this no longer depends on clean data.
 
+  pull       shift=True adds the pull toward a fixed state that every process with energy loss has. misfit() says
+             whether the processes found explain the data.
+
 It needs the shot count, one process per trajectory for as long as all its shots take, and K below K0.
 Preparation errors do not matter (the first state is measured too). Misread outcomes do: pass their known rate per
 qubit as misread=..., or every map comes out as D M D^-1 instead of M (same eigenvalues, other entries).

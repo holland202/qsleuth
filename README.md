@@ -85,6 +85,13 @@ s.K, s.atoms, s.choi_min
 | [NOISE-001](NOISE-001.md) | simulated, 5 hidden processes, right number found | 17, 19, 20, 20 of 20 worlds at 32, 64, 128, 512 shots; 6 of 7 registered predictions held, the one for 32 shots failed |
 | [REAL-001](REAL-001.md) | five real trapped-ion runs, gate names hidden | 512 of 522 sequences grouped with their own kind; the other ten were the hardware doing something else |
 | [REAL-002](REAL-002.md) | real time-stamped runs: does it notice change? | the registered method failed (2 of 5 held); a simpler check of each sequence works, but still needs unseen data |
+| [SHIFT-001](SHIFT-001.md) | simulated, processes that lose energy | right number in 20 of 20 worlds with `shift=True`, in 0 of 20 without; 8 of 8 registered predictions held |
+| [REAL-003](REAL-003.md) | a real superconducting qubit, names hidden | 104 of 104 units with their own kind; the energy loss of the measurement comes out as 0.038, the published map says 0.036; 5 of 5 held |
+
+**Does your hardware lose energy? Then use `shift=True`.** `qsleuth.py`, and `noisy.py` by default, describe a process by a
+matrix alone. Such a process leaves the fully mixed state where it is. A qubit that relaxes toward its ground state does not
+do that, and without the extra column the search finds too many processes. `s.misfit(fresh_trajectories)` says whether the
+result explains the data: about 1 is shot noise, well above 1 means that something is missing.
 
 ## Honest scope — read before hyping
 
@@ -95,7 +102,9 @@ s.K, s.atoms, s.choi_min
 - It assumes you have state estimates (e.g., from a simulator or a
   tomography pipeline). Plugging into real experimental pipelines is
   future work. *(2026-12-30: a first step is done, see "Measured data".
-  Still one qubit only on real data.)*
+  Still one qubit only on real data.)* *(Also 2026-12-30: all of the above
+  assumes processes without energy loss, which was not said here before.
+  See `shift=True` under "Measured data".)*
 - Useful today for: teaching quantum channels, debugging
   simulators/noise models, a strong verified baseline for channel- and
   Hamiltonian-learning research, and edge/embedded analysis — the whole

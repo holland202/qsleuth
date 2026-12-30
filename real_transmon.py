@@ -23,7 +23,7 @@ INSIDE = '2103.03008/data/PD192v1_QILGST_Q3_ZeroDrive_200515-final.txt'
 KINDS = ['Gi', 'Gx', 'Gy', 'Iz']
 IDEAL = {**GATE, 'Iz': np.diag([0, 0, 1.])}
 LONG, SHORT = 1020, 700
-RECORDED = {}
+RECORDED = dict(V1=True, V2=True, V3=True, V4=True, V5=True)
 
 
 def read(path):

@@ -1,6 +1,7 @@
 # SHIFT-001: processes that pull the state toward a fixed point
 
-Status: registered 2026-12-30, before any run on the worlds named here. SELF-TESTED, simulated data only.
+Status: RUN on 2026-12-30, 8 of 8 predictions held. Registered on the same day before any run on the worlds named here.
+SELF-TESTED, simulated data only.
 
 **Question.** `QSleuth` and, until now, `NoisySleuth` describe a process by a matrix that turns and shrinks the state.
 Such a process leaves the fully mixed state alone (it is *unital*). A real qubit that loses energy is pulled toward its
@@ -41,3 +42,21 @@ found, misfit 1.16 to 1.23. Memory 0.1: one found, 1.02 to 1.05.
 
 Provenance: direction by Chad Edward Holland; design, code and text by an AI system (Claude Duet, Anthropic).
 Human review: not yet.
+
+## Results (2026-12-30)
+
+| No. | Outcome | Measured |
+|---|---|---|
+| S1 | held | 20 of 20 at 128 shots and 20 of 20 at 512 |
+| S2 | held | right in 0 of 20, 8 to 10 processes found in place of 5 |
+| S3 | held | 20 of 20; map error 0.104 with the extra column, 0.101 without |
+| S4 | held | misfit 1.01 to 1.04 with the pull, 1.85 to 2.74 without |
+| S5 | held | pull error 0.038 at 128 shots, 0.020 at 512 |
+| S6 | held | smallest Choi eigenvalue above 0 in every world |
+| S7 | held | 3 to 4 processes found where there is one, misfit 1.15 to 1.26 |
+| S8 | held | one process found, misfit 1.02 to 1.07: the weak memory stays unseen |
+
+`--sabotage`: 0 of 8 held, exit 1.
+
+**On the ion data of REAL-001 (exploratory)** the pull changes little: 15, 21, 22, 12 and 20 groups in place of 15, 20, 22, 12 and 21, and 512 in place of 511
+of the 522 sequences with their own kind (both with 12 starts). A test on data with energy loss is [REAL-003](REAL-003.md).
